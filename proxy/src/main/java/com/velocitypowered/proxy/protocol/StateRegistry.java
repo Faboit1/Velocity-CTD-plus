@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2026 Velocity Contributors
+ * Copyright (C) 2018-2023 Velocity Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -48,6 +48,7 @@ import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_1_9;
 import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_1_9_4;
 import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_26_1;
 import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_26_3;
+import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_26_4;
 import static com.velocitypowered.api.network.ProtocolVersion.MINIMUM_VERSION;
 import static com.velocitypowered.api.network.ProtocolVersion.SUPPORTED_VERSIONS;
 import static com.velocitypowered.proxy.connection.PlayerDataForwarding.LEGACY_MODERN_FORWARDING;
@@ -61,6 +62,7 @@ import com.velocitypowered.proxy.protocol.packet.AvailableCommandsPacket;
 import com.velocitypowered.proxy.protocol.packet.BossBarPacket;
 import com.velocitypowered.proxy.protocol.packet.BundleDelimiterPacket;
 import com.velocitypowered.proxy.protocol.packet.ClientSettingsPacket;
+import com.velocitypowered.proxy.protocol.packet.ClientboundApplyOptionsPacket;
 import com.velocitypowered.proxy.protocol.packet.ClientboundCookieRequestPacket;
 import com.velocitypowered.proxy.protocol.packet.ClientboundPostEffectsPacket;
 import com.velocitypowered.proxy.protocol.packet.ClientboundSoundEntityPacket;
@@ -91,6 +93,7 @@ import com.velocitypowered.proxy.protocol.packet.ServerLoginPacket;
 import com.velocitypowered.proxy.protocol.packet.ServerLoginSuccessPacket;
 import com.velocitypowered.proxy.protocol.packet.ServerboundCookieResponsePacket;
 import com.velocitypowered.proxy.protocol.packet.ServerboundCustomClickActionPacket;
+import com.velocitypowered.proxy.protocol.packet.ServerboundOptionsAppliedPacket;
 import com.velocitypowered.proxy.protocol.packet.ServerboundPlayerLoadedPacket;
 import com.velocitypowered.proxy.protocol.packet.SetCompressionPacket;
 import com.velocitypowered.proxy.protocol.packet.StatusPingPacket;
@@ -149,7 +152,6 @@ public enum StateRegistry {
           map(0x00, MINECRAFT_1_7_2, false));
     }
   },
-
   STATUS {
     {
       serverbound.register(
@@ -165,7 +167,6 @@ public enum StateRegistry {
           map(0x01, MINECRAFT_1_7_2, false));
     }
   },
-
   CONFIG {
     {
       serverbound.register(
@@ -201,7 +202,8 @@ public enum StateRegistry {
       serverbound.register(ServerboundCustomClickActionPacket.class, ServerboundCustomClickActionPacket::new,
           map(0x08, MINECRAFT_1_21_6, false));
       serverbound.register(
-          CodeOfConductAcceptPacket.class, () -> CodeOfConductAcceptPacket.INSTANCE,
+          CodeOfConductAcceptPacket.class,
+          () -> CodeOfConductAcceptPacket.INSTANCE,
           map(0x09, MINECRAFT_1_21_9, false));
 
       clientbound.register(
@@ -278,7 +280,6 @@ public enum StateRegistry {
           map(0x14, MINECRAFT_26_3, false));
     }
   },
-
   PLAY {
     {
       serverbound.fallback = false;
@@ -448,7 +449,8 @@ public enum StateRegistry {
           map(0x0A, MINECRAFT_1_19, false),
           map(0x0B, MINECRAFT_1_19_4, false),
           map(0x0A, MINECRAFT_1_20_2, false),
-          map(0x09, MINECRAFT_1_21_5, false));
+          map(0x09, MINECRAFT_1_21_5, false),
+          map(0x0A, MINECRAFT_26_4, false));
       clientbound.register(
           LegacyChatPacket.class,
           LegacyChatPacket::new,
@@ -470,7 +472,8 @@ public enum StateRegistry {
           map(0x0D, MINECRAFT_1_19_3, false),
           map(0x0F, MINECRAFT_1_19_4, false),
           map(0x10, MINECRAFT_1_20_2, false),
-          map(0x0F, MINECRAFT_1_21_5, false));
+          map(0x0F, MINECRAFT_1_21_5, false),
+          map(0x10, MINECRAFT_26_4, false));
       clientbound.register(
           AvailableCommandsPacket.class,
           AvailableCommandsPacket::new,
@@ -483,14 +486,17 @@ public enum StateRegistry {
           map(0x0E, MINECRAFT_1_19_3, false),
           map(0x10, MINECRAFT_1_19_4, false),
           map(0x11, MINECRAFT_1_20_2, false),
-          map(0x10, MINECRAFT_1_21_5, false));
+          map(0x10, MINECRAFT_1_21_5, false),
+          map(0x11, MINECRAFT_26_4, false));
       clientbound.register(
           ClientboundCookieRequestPacket.class, ClientboundCookieRequestPacket::new,
           map(0x16, MINECRAFT_1_20_5, false),
-          map(0x15, MINECRAFT_1_21_5, false));
+          map(0x15, MINECRAFT_1_21_5, false),
+          map(0x16, MINECRAFT_26_4, false));
       clientbound.register(
           ClientboundPostEffectsPacket.class, ClientboundPostEffectsPacket::new,
-          map(0x53, MINECRAFT_26_3, false));
+          map(0x53, MINECRAFT_26_3, false),
+          map(0x54, MINECRAFT_26_4, false));
       clientbound.register(
           ClientboundSoundEntityPacket.class, ClientboundSoundEntityPacket::new,
           map(0x5D, MINECRAFT_1_19_3, true),
@@ -502,7 +508,8 @@ public enum StateRegistry {
           map(0x6D, MINECRAFT_1_21_5, true),
           map(0x72, MINECRAFT_1_21_9, true),
           map(0x74, MINECRAFT_26_1, true),
-          map(0x76, MINECRAFT_26_3, true));
+          map(0x76, MINECRAFT_26_3, true),
+          map(0x77, MINECRAFT_26_4, true));
       clientbound.register(
           ClientboundStopSoundPacket.class, ClientboundStopSoundPacket::new,
           map(0x5F, MINECRAFT_1_19_3, true),
@@ -514,7 +521,8 @@ public enum StateRegistry {
           map(0x70, MINECRAFT_1_21_5, true),
           map(0x75, MINECRAFT_1_21_9, true),
           map(0x77, MINECRAFT_26_1, true),
-          map(0x79, MINECRAFT_26_3, true));
+          map(0x79, MINECRAFT_26_3, true),
+          map(0x7A, MINECRAFT_26_4, true));
       clientbound.register(
           PluginMessagePacket.class,
           PluginMessagePacket::new,
@@ -532,7 +540,8 @@ public enum StateRegistry {
           map(0x17, MINECRAFT_1_19_4, false),
           map(0x18, MINECRAFT_1_20_2, false),
           map(0x19, MINECRAFT_1_20_5, false),
-          map(0x18, MINECRAFT_1_21_5, false));
+          map(0x18, MINECRAFT_1_21_5, false),
+          map(0x19, MINECRAFT_26_4, false));
       clientbound.register(
           DisconnectPacket.class,
           () -> new DisconnectPacket(this),
@@ -551,7 +560,8 @@ public enum StateRegistry {
           map(0x1B, MINECRAFT_1_20_2, false),
           map(0x1D, MINECRAFT_1_20_5, false),
           map(0x1C, MINECRAFT_1_21_5, false),
-          map(0x20, MINECRAFT_1_21_9, false));
+          map(0x20, MINECRAFT_1_21_9, false),
+          map(0x21, MINECRAFT_26_4, false));
       clientbound.register(
           KeepAlivePacket.class,
           KeepAlivePacket::new,
@@ -573,7 +583,8 @@ public enum StateRegistry {
           map(0x26, MINECRAFT_1_21_5, false),
           map(0x2B, MINECRAFT_1_21_9, false),
           map(0x2C, MINECRAFT_26_1, false),
-          map(0x2D, MINECRAFT_26_3, false));
+          map(0x2D, MINECRAFT_26_3, false),
+          map(0x2E, MINECRAFT_26_4, false));
       clientbound.register(
           JoinGamePacket.class,
           JoinGamePacket::new,
@@ -595,7 +606,8 @@ public enum StateRegistry {
           map(0x2B, MINECRAFT_1_21_5, false),
           map(0x30, MINECRAFT_1_21_9, false),
           map(0x31, MINECRAFT_26_1, false),
-          map(0x32, MINECRAFT_26_3, false));
+          map(0x32, MINECRAFT_26_3, false),
+          map(0x33, MINECRAFT_26_4, false));
       clientbound.register(
           // Decoded, not just encoded, from 1.20.3 to 26.2: the proxy has to read a backend's
           // respawn to know whether it is a world change or a teleport dressed as one. Outside
@@ -623,7 +635,8 @@ public enum StateRegistry {
           map(0x4B, MINECRAFT_1_21_5, false),
           map(0x50, MINECRAFT_1_21_9, false),
           map(0x52, MINECRAFT_26_1, false),
-          map(0x54, MINECRAFT_26_3, true));
+          map(0x54, MINECRAFT_26_3, true),
+          map(0x55, MINECRAFT_26_4, true));
       clientbound.register(
           RemoveResourcePackPacket.class,
           RemoveResourcePackPacket::new,
@@ -633,7 +646,8 @@ public enum StateRegistry {
           map(0x49, MINECRAFT_1_21_5, false),
           map(0x4E, MINECRAFT_1_21_9, false),
           map(0x50, MINECRAFT_26_1, false),
-          map(0x51, MINECRAFT_26_3, false));
+          map(0x51, MINECRAFT_26_3, false),
+          map(0x52, MINECRAFT_26_4, false));
       clientbound.register(
           ResourcePackRequestPacket.class,
           ResourcePackRequestPacket::new,
@@ -658,33 +672,35 @@ public enum StateRegistry {
           map(0x4A, MINECRAFT_1_21_5, false),
           map(0x4F, MINECRAFT_1_21_9, false),
           map(0x51, MINECRAFT_26_1, false),
-          map(0x52, MINECRAFT_26_3, false));
+          map(0x52, MINECRAFT_26_3, false),
+          map(0x53, MINECRAFT_26_4, false));
       clientbound.register(
           HeaderAndFooterPacket.class,
           HeaderAndFooterPacket::new,
-          map(0x47, MINECRAFT_1_8, true),
-          map(0x48, MINECRAFT_1_9, true),
-          map(0x47, MINECRAFT_1_9_4, true),
-          map(0x49, MINECRAFT_1_12, true),
-          map(0x4A, MINECRAFT_1_12_1, true),
-          map(0x4E, MINECRAFT_1_13, true),
-          map(0x53, MINECRAFT_1_14, true),
-          map(0x54, MINECRAFT_1_15, true),
-          map(0x53, MINECRAFT_1_16, true),
-          map(0x5E, MINECRAFT_1_17, true),
-          map(0x5F, MINECRAFT_1_18, true),
-          map(0x60, MINECRAFT_1_19, true),
-          map(0x63, MINECRAFT_1_19_1, true),
-          map(0x61, MINECRAFT_1_19_3, true),
-          map(0x65, MINECRAFT_1_19_4, true),
-          map(0x68, MINECRAFT_1_20_2, true),
-          map(0x6A, MINECRAFT_1_20_3, true),
-          map(0x6D, MINECRAFT_1_20_5, true),
-          map(0x74, MINECRAFT_1_21_2, true),
-          map(0x73, MINECRAFT_1_21_5, true),
-          map(0x78, MINECRAFT_1_21_9, true),
-          map(0x7A, MINECRAFT_26_1, true),
-          map(0x7D, MINECRAFT_26_3, true));
+          map(0x47, MINECRAFT_1_8, false),
+          map(0x48, MINECRAFT_1_9, false),
+          map(0x47, MINECRAFT_1_9_4, false),
+          map(0x49, MINECRAFT_1_12, false),
+          map(0x4A, MINECRAFT_1_12_1, false),
+          map(0x4E, MINECRAFT_1_13, false),
+          map(0x53, MINECRAFT_1_14, false),
+          map(0x54, MINECRAFT_1_15, false),
+          map(0x53, MINECRAFT_1_16, false),
+          map(0x5E, MINECRAFT_1_17, false),
+          map(0x5F, MINECRAFT_1_18, false),
+          map(0x60, MINECRAFT_1_19, false),
+          map(0x63, MINECRAFT_1_19_1, false),
+          map(0x61, MINECRAFT_1_19_3, false),
+          map(0x65, MINECRAFT_1_19_4, false),
+          map(0x68, MINECRAFT_1_20_2, false),
+          map(0x6A, MINECRAFT_1_20_3, false),
+          map(0x6D, MINECRAFT_1_20_5, false),
+          map(0x74, MINECRAFT_1_21_2, false),
+          map(0x73, MINECRAFT_1_21_5, false),
+          map(0x78, MINECRAFT_1_21_9, false),
+          map(0x7A, MINECRAFT_26_1, false),
+          map(0x7D, MINECRAFT_26_3, false),
+          map(0x7E, MINECRAFT_26_4, false));
       clientbound.register(
           LegacyTitlePacket.class,
           LegacyTitlePacket::new,
@@ -709,7 +725,8 @@ public enum StateRegistry {
           map(0x69, MINECRAFT_1_21_5, true),
           map(0x6E, MINECRAFT_1_21_9, true),
           map(0x70, MINECRAFT_26_1, true),
-          map(0x72, MINECRAFT_26_3, true));
+          map(0x72, MINECRAFT_26_3, true),
+          map(0x73, MINECRAFT_26_4, true));
       clientbound.register(
           TitleTextPacket.class,
           TitleTextPacket::new,
@@ -725,7 +742,8 @@ public enum StateRegistry {
           map(0x6B, MINECRAFT_1_21_5, true),
           map(0x70, MINECRAFT_1_21_9, true),
           map(0x72, MINECRAFT_26_1, true),
-          map(0x74, MINECRAFT_26_3, true));
+          map(0x74, MINECRAFT_26_3, true),
+          map(0x75, MINECRAFT_26_4, true));
       clientbound.register(
           TitleActionbarPacket.class,
           TitleActionbarPacket::new,
@@ -741,7 +759,8 @@ public enum StateRegistry {
           map(0x50, MINECRAFT_1_21_5, true),
           map(0x55, MINECRAFT_1_21_9, true),
           map(0x57, MINECRAFT_26_1, true),
-          map(0x59, MINECRAFT_26_3, true));
+          map(0x59, MINECRAFT_26_3, true),
+          map(0x5A, MINECRAFT_26_4, true));
       clientbound.register(
           TitleTimesPacket.class,
           TitleTimesPacket::new,
@@ -757,7 +776,8 @@ public enum StateRegistry {
           map(0x6C, MINECRAFT_1_21_5, true),
           map(0x71, MINECRAFT_1_21_9, true),
           map(0x73, MINECRAFT_26_1, true),
-          map(0x75, MINECRAFT_26_3, true));
+          map(0x75, MINECRAFT_26_3, true),
+          map(0x76, MINECRAFT_26_4, true));
       clientbound.register(
           TitleClearPacket.class,
           TitleClearPacket::new,
@@ -766,7 +786,8 @@ public enum StateRegistry {
           map(0x0C, MINECRAFT_1_19_3, true),
           map(0x0E, MINECRAFT_1_19_4, true),
           map(0x0F, MINECRAFT_1_20_2, true),
-          map(0x0E, MINECRAFT_1_21_5, true));
+          map(0x0E, MINECRAFT_1_21_5, true),
+          map(0x0F, MINECRAFT_26_4, true));
       clientbound.register(
           LegacyPlayerListItemPacket.class,
           LegacyPlayerListItemPacket::new,
@@ -790,7 +811,8 @@ public enum StateRegistry {
           map(0x3E, MINECRAFT_1_21_5, false),
           map(0x43, MINECRAFT_1_21_9, false),
           map(0x45, MINECRAFT_26_1, false),
-          map(0x46, MINECRAFT_26_3, false));
+          map(0x46, MINECRAFT_26_3, false),
+          map(0x47, MINECRAFT_26_4, false));
       clientbound.register(
           UpsertPlayerInfoPacket.class,
           UpsertPlayerInfoPacket::new,
@@ -802,7 +824,8 @@ public enum StateRegistry {
           map(0x3F, MINECRAFT_1_21_5, false),
           map(0x44, MINECRAFT_1_21_9, false),
           map(0x46, MINECRAFT_26_1, false),
-          map(0x47, MINECRAFT_26_3, false));
+          map(0x47, MINECRAFT_26_3, false),
+          map(0x48, MINECRAFT_26_4, false));
       clientbound.register(
           ClientboundStoreCookiePacket.class, ClientboundStoreCookiePacket::new,
           map(0x6B, MINECRAFT_1_20_5, false),
@@ -810,7 +833,8 @@ public enum StateRegistry {
           map(0x71, MINECRAFT_1_21_5, false),
           map(0x76, MINECRAFT_1_21_9, false),
           map(0x78, MINECRAFT_26_1, false),
-          map(0x7A, MINECRAFT_26_3, false));
+          map(0x7A, MINECRAFT_26_3, false),
+          map(0x7B, MINECRAFT_26_4, false));
       clientbound.register(
           SystemChatPacket.class,
           SystemChatPacket::new,
@@ -825,7 +849,8 @@ public enum StateRegistry {
           map(0x72, MINECRAFT_1_21_5, true),
           map(0x77, MINECRAFT_1_21_9, true),
           map(0x79, MINECRAFT_26_1, true),
-          map(0x7C, MINECRAFT_26_3, true));
+          map(0x7C, MINECRAFT_26_3, true),
+          map(0x7D, MINECRAFT_26_4, true));
       clientbound.register(
           PlayerChatCompletionPacket.class,
           PlayerChatCompletionPacket::new,
@@ -834,7 +859,8 @@ public enum StateRegistry {
           map(0x16, MINECRAFT_1_19_4, true),
           map(0x17, MINECRAFT_1_20_2, true),
           map(0x18, MINECRAFT_1_20_5, true),
-          map(0x17, MINECRAFT_1_21_5, true));
+          map(0x17, MINECRAFT_1_21_5, true),
+          map(0x18, MINECRAFT_26_4, true));
       clientbound.register(
           ServerDataPacket.class,
           ServerDataPacket::new,
@@ -849,7 +875,8 @@ public enum StateRegistry {
           map(0x4F, MINECRAFT_1_21_5, false),
           map(0x54, MINECRAFT_1_21_9, false),
           map(0x56, MINECRAFT_26_1, false),
-          map(0x58, MINECRAFT_26_3, false));
+          map(0x58, MINECRAFT_26_3, false),
+          map(0x59, MINECRAFT_26_4, false));
       clientbound.register(
           StartUpdatePacket.class,
           () -> StartUpdatePacket.INSTANCE,
@@ -860,7 +887,8 @@ public enum StateRegistry {
           map(0x6F, MINECRAFT_1_21_5, false),
           map(0x74, MINECRAFT_1_21_9, false),
           map(0x76, MINECRAFT_26_1, false),
-          map(0x78, MINECRAFT_26_3, false));
+          map(0x78, MINECRAFT_26_3, false),
+          map(0x79, MINECRAFT_26_4, false));
       clientbound.register(
           BundleDelimiterPacket.class,
           () -> BundleDelimiterPacket.INSTANCE,
@@ -872,7 +900,8 @@ public enum StateRegistry {
           map(0x7A, MINECRAFT_1_21_2, false),
           map(0x7F, MINECRAFT_1_21_9, false),
           map(0x81, MINECRAFT_26_1, false),
-          map(0x84, MINECRAFT_26_3, false));
+          map(0x84, MINECRAFT_26_3, false),
+          map(0x85, MINECRAFT_26_4, false));
       clientbound.register(
           ClientboundCustomReportDetailsPacket.class,
           ClientboundCustomReportDetailsPacket::new,
@@ -880,7 +909,8 @@ public enum StateRegistry {
           map(0x81, MINECRAFT_1_21_2, false),
           map(0x86, MINECRAFT_1_21_9, false),
           map(0x88, MINECRAFT_26_1, false),
-          map(0x8B, MINECRAFT_26_3, false));
+          map(0x8B, MINECRAFT_26_3, false),
+          map(0x8C, MINECRAFT_26_4, false));
       clientbound.register(
           ClientboundServerLinksPacket.class,
           ClientboundServerLinksPacket::new,
@@ -888,10 +918,10 @@ public enum StateRegistry {
           map(0x82, MINECRAFT_1_21_2, false),
           map(0x87, MINECRAFT_1_21_9, false),
           map(0x89, MINECRAFT_26_1, false),
-          map(0x8C, MINECRAFT_26_3, false));
+          map(0x8C, MINECRAFT_26_3, false),
+          map(0x8D, MINECRAFT_26_4, false));
     }
   },
-
   LOGIN {
     {
       serverbound.register(ServerLoginPacket.class,
@@ -909,6 +939,9 @@ public enum StateRegistry {
       serverbound.register(
           ServerboundCookieResponsePacket.class, ServerboundCookieResponsePacket::new,
           map(0x04, MINECRAFT_1_20_5, false));
+      serverbound.register(
+          ServerboundOptionsAppliedPacket.class, () -> ServerboundOptionsAppliedPacket.INSTANCE,
+          map(0x05, MINECRAFT_26_4, false));
 
       clientbound.register(
           DisconnectPacket.class, () -> new DisconnectPacket(this),
@@ -929,21 +962,20 @@ public enum StateRegistry {
       clientbound.register(
           ClientboundCookieRequestPacket.class, ClientboundCookieRequestPacket::new,
           map(0x05, MINECRAFT_1_20_5, false));
+      clientbound.register(
+          ClientboundApplyOptionsPacket.class, ClientboundApplyOptionsPacket::new,
+          map(0x06, MINECRAFT_26_4, false));
     }
   };
 
   public static final int STATUS_ID = 1;
-
   public static final int LOGIN_ID = 2;
-
   public static final int TRANSFER_ID = 3;
-
   protected final PacketRegistry clientbound = new PacketRegistry(CLIENTBOUND, this);
-
   protected final PacketRegistry serverbound = new PacketRegistry(SERVERBOUND, this);
 
   public StateRegistry.PacketRegistry.ProtocolRegistry getProtocolRegistry(Direction direction,
-                                                                           ProtocolVersion version) {
+      ProtocolVersion version) {
     return (direction == SERVERBOUND ? serverbound : clientbound).getProtocolRegistry(version);
   }
 
@@ -968,11 +1000,8 @@ public enum StateRegistry {
   public static class PacketRegistry {
 
     private final Direction direction;
-
     private final StateRegistry registry;
-
     private final Map<ProtocolVersion, ProtocolRegistry> versions;
-
     private boolean fallback = true;
 
     PacketRegistry(Direction direction, StateRegistry registry) {
@@ -989,16 +1018,14 @@ public enum StateRegistry {
       this.versions = Collections.unmodifiableMap(mutableVersions);
     }
 
-    final ProtocolRegistry getProtocolRegistry(ProtocolVersion version) {
+    ProtocolRegistry getProtocolRegistry(final ProtocolVersion version) {
       ProtocolRegistry registry = versions.get(version);
       if (registry == null) {
         if (fallback) {
           return getProtocolRegistry(MINIMUM_VERSION);
         }
-
         throw new IllegalArgumentException("Could not find data for protocol version " + version);
       }
-
       return registry;
     }
 
@@ -1019,13 +1046,11 @@ public enum StateRegistry {
           if (next != current) {
             throw new IllegalArgumentException("Cannot add a mapping after last valid mapping");
           }
-
           if (from.greaterThan(lastValid)) {
             throw new IllegalArgumentException(
                 "Last mapping version cannot be higher than highest mapping version");
           }
         }
-
         ProtocolVersion to = current == next ? lastValid != null
             ? lastValid : getLast(SUPPORTED_VERSIONS) : next.protocolVersion;
 
@@ -1040,7 +1065,6 @@ public enum StateRegistry {
           if (protocol == to && next != current) {
             break;
           }
-
           ProtocolRegistry registry = this.versions.get(protocol);
           if (registry == null) {
             throw new IllegalArgumentException(
@@ -1066,7 +1090,6 @@ public enum StateRegistry {
           if (!current.encodeOnly) {
             registry.packetIdToSupplier.put(current.id, packetSupplier);
           }
-
           registry.packetClassToId.put(clazz, current.id);
         }
       }
@@ -1078,30 +1101,27 @@ public enum StateRegistry {
     public class ProtocolRegistry {
 
       public final ProtocolVersion version;
-
       final IntObjectMap<Supplier<? extends MinecraftPacket>> packetIdToSupplier =
           new IntObjectHashMap<>(16, 0.5f);
-
       final Object2IntMap<Class<? extends MinecraftPacket>> packetClassToId =
           new Object2IntOpenHashMap<>(16, 0.5f);
 
-      ProtocolRegistry(ProtocolVersion version) {
+      ProtocolRegistry(final ProtocolVersion version) {
         this.version = version;
         this.packetClassToId.defaultReturnValue(Integer.MIN_VALUE);
       }
 
       /**
-       * Attempts to create a packet from the specified {@code proxyId}.
+       * Attempts to create a packet from the specified {@code id}.
        *
        * @param id the packet ID
        * @return the packet instance, or {@code null} if the ID is not registered
        */
-      public @Nullable MinecraftPacket createPacket(int id) {
-        Supplier<? extends MinecraftPacket> supplier = this.packetIdToSupplier.get(id);
+      public @Nullable MinecraftPacket createPacket(final int id) {
+        final Supplier<? extends MinecraftPacket> supplier = this.packetIdToSupplier.get(id);
         if (supplier == null) {
           return null;
         }
-
         return supplier.get();
       }
 
@@ -1112,8 +1132,8 @@ public enum StateRegistry {
        * @return the packet ID
        * @throws IllegalArgumentException if the packet ID is not found
        */
-      public int getPacketId(MinecraftPacket packet) {
-        int id = this.packetClassToId.getInt(packet.getClass());
+      public int getPacketId(final MinecraftPacket packet) {
+        final int id = this.packetClassToId.getInt(packet.getClass());
         if (id == Integer.MIN_VALUE) {
           throw new IllegalArgumentException(String.format(
               "Unable to find proxyId for packet of type %s in %s protocol %s phase %s",
@@ -1121,17 +1141,16 @@ public enum StateRegistry {
               this.version, PacketRegistry.this.registry
           ));
         }
-
         return id;
       }
 
       /**
-       * Checks if the registry contains a packet with the specified {@code proxyId}.
+       * Checks if the registry contains a packet with the specified {@code id}.
        *
        * @param packet the packet to check
        * @return {@code true} if the packet is registered, {@code false} otherwise
        */
-      public boolean containsPacket(MinecraftPacket packet) {
+      public boolean containsPacket(final MinecraftPacket packet) {
         return this.packetClassToId.containsKey(packet.getClass());
       }
     }
@@ -1143,11 +1162,8 @@ public enum StateRegistry {
   public static final class PacketMapping {
 
     private final int id;
-
     private final ProtocolVersion protocolVersion;
-
     private final boolean encodeOnly;
-
     private final @Nullable ProtocolVersion lastValidProtocolVersion;
 
     PacketMapping(int id, ProtocolVersion protocolVersion,
@@ -1173,11 +1189,9 @@ public enum StateRegistry {
       if (this == o) {
         return true;
       }
-
       if (o == null || getClass() != o.getClass()) {
         return false;
       }
-
       PacketMapping that = (PacketMapping) o;
       return id == that.id
           && protocolVersion == that.protocolVersion

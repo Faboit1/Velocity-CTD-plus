@@ -24,13 +24,13 @@ import com.velocityctd.proxy.redis.VelocityRedis;
 import com.velocityctd.proxy.redis.data.VelocityAlert;
 import com.velocityctd.proxy.redis.depot.player.PlayerDepotService;
 import com.velocityctd.proxy.redis.depot.player.PlayerEntry;
-import com.velocitypowered.api.proxy.player.PlayerSettings;
 import com.velocitypowered.proxy.VelocityServer;
 import com.velocitypowered.proxy.connection.backend.VelocityServerConnection;
 import com.velocitypowered.proxy.connection.client.ConnectedPlayer;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,13 +58,27 @@ public final class RedisClusterPlayerService implements VelocityClusterPlayerSer
 
   @Override
   public int getPlayersOnServerCount(String serverName) {
-    return playerService().getPlayerEntriesInServer(serverName).size();
+    return playerService().getPlayerCountInServer(serverName);
   }
 
   @Override
   public Collection<VelocityClusterPlayer> getAllPlayers() {
     return playerService().getAll().stream()
         .<VelocityClusterPlayer>map(this::toRedisPlayer)
+        .toList();
+  }
+
+  @Override
+  public Collection<VelocityClusterPlayer> getPlayersAsOfLastSync() {
+    return playerService().getSyncedPlayerEntries().stream()
+        .<VelocityClusterPlayer>map(this::toRedisPlayer)
+        .toList();
+  }
+
+  @Override
+  public Collection<String> getPlayerNamesAsOfLastSync() {
+    return playerService().getSyncedPlayerEntries().stream()
+        .map(PlayerEntry::getUsername)
         .toList();
   }
 
@@ -105,8 +119,23 @@ public final class RedisClusterPlayerService implements VelocityClusterPlayerSer
   }
 
   @Override
+  public CompletableFuture<Boolean> onPlayerConnectAsync(ConnectedPlayer player) {
+    return playerService().onPlayerConnectAsync(player);
+  }
+
+  @Override
+  public void onPlayerLoginAborted(ConnectedPlayer player) {
+    playerService().onPlayerLoginAbortedAsync(player);
+  }
+
+  @Override
+  public CompletableFuture<Void> onPlayerTransfer(ConnectedPlayer player) {
+    return playerService().onPlayerTransferAsync(player);
+  }
+
+  @Override
   public void onPlayerDisconnect(ConnectedPlayer player) {
-    playerService().onPlayerDisconnect(player);
+    playerService().onPlayerDisconnectAsync(player);
 
     if (server.isQueueEnabled()) {
       // The queue system is currently the only consumer of `VelocityBackendLeave`,
@@ -121,18 +150,13 @@ public final class RedisClusterPlayerService implements VelocityClusterPlayerSer
 
   @Override
   public void onPlayerSwitchServer(ConnectedPlayer player, @Nullable String previousServerName, String serverName) {
-    playerService().onPlayerSwitchServer(player, serverName);
+    playerService().onPlayerSwitchServerAsync(player, serverName);
 
     if (server.isQueueEnabled() && previousServerName != null) {
       // The queue system is currently the only consumer of `VelocityBackendLeave`,
       // hence the `isQueueEnabled()` guard. This may change in the future if we add cluster events!
       server.getRedis().publish(new VelocityBackendLeave(previousServerName, System.currentTimeMillis()));
     }
-  }
-
-  @Override
-  public void onPlayerSettingsChange(ConnectedPlayer player, PlayerSettings settings) {
-    playerService().onPlayerSettingsChange(player, settings);
   }
 
   @Override

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2026 Velocity Contributors
+ * Copyright (C) 2018-2023 Velocity Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,6 +18,7 @@
 package com.velocitypowered.proxy.connection.client;
 
 import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_1_8;
+import static com.velocitypowered.api.network.ProtocolVersion.MINECRAFT_26_4;
 
 import com.google.common.base.Preconditions;
 import com.velocitypowered.api.event.connection.LoginEvent;
@@ -40,6 +41,7 @@ import com.velocitypowered.proxy.connection.MinecraftSessionHandler;
 import com.velocitypowered.proxy.connection.player.resourcepack.ResourcePackTransfer;
 import com.velocitypowered.proxy.crypto.IdentifiedKeyImpl;
 import com.velocitypowered.proxy.protocol.StateRegistry;
+import com.velocitypowered.proxy.protocol.packet.ConnectionOptions;
 import com.velocitypowered.proxy.protocol.packet.LoginAcknowledgedPacket;
 import com.velocitypowered.proxy.protocol.packet.ServerLoginSuccessPacket;
 import com.velocitypowered.proxy.protocol.packet.ServerboundCookieResponsePacket;
@@ -73,20 +75,16 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
   private static final ComponentLogger COMPONENT_LOGGER = ComponentLogger.logger(AuthSessionHandler.class);
 
   private final VelocityServer server;
-
   private final MinecraftConnection mcConnection;
-
   private final LoginInboundConnection inbound;
-
   private GameProfile profile;
-
   private @MonotonicNonNull ConnectedPlayer connectedPlayer;
-
   private final boolean onlineMode;
-
-  private State loginState = State.START;
-
+  private State loginState = State.START; // 1.20.2+
   private final String serverIdHash;
+  // 26.4+: SetCompression only announces the threshold; the client switches compression on
+  // once LoginSuccess (with the compression option) is acknowledged.
+  private int pendingCompressionThreshold = -1;
 
   private final CompletableFuture<byte[]> appliedResourcePacksFuture;
 
@@ -159,6 +157,10 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
       this.connectedPlayer = player;
 
       return server.registerConnection(player).thenComposeAsync(registered -> {
+        if (!registered && mcConnection.isClosed()) {
+          // Closed while waiting for the identity lock, so it is not connected anywhere else.
+          return CompletableFuture.completedFuture(null);
+        }
         if (!registered) {
           player.disconnect0(
               Component.translatable("velocity.error.already-connected-proxy", NamedTextColor.RED),
@@ -234,9 +236,12 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
     int threshold = server.getConfiguration().getCompressionThreshold();
     if (threshold >= 0 && mcConnection.getProtocolVersion().noLessThan(MINECRAFT_1_8)) {
       mcConnection.write(new SetCompressionPacket(threshold));
-      mcConnection.setCompressionThreshold(threshold);
+      if (mcConnection.getProtocolVersion().noLessThan(MINECRAFT_26_4)) {
+        pendingCompressionThreshold = threshold;
+      } else {
+        mcConnection.setCompressionThreshold(threshold);
+      }
     }
-
     VelocityConfiguration configuration = server.getConfiguration();
     UUID playerUniqueId = player.getUniqueId();
     if (configuration.getPlayerInfoForwardingMode() == PlayerInfoForwarding.NONE) {
@@ -244,7 +249,7 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
     }
 
     if (player.getIdentifiedKey() != null) {
-      IdentifiedKey playerKey = player.getIdentifiedKey();
+      final IdentifiedKey playerKey = player.getIdentifiedKey();
       if (playerKey.getSignatureHolder() == null) {
         if (playerKey instanceof IdentifiedKeyImpl unlinkedKey) {
           // Failsafe
@@ -278,6 +283,12 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
       inbound.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_data"));
     } else {
       loginState = State.ACKNOWLEDGED;
+      if (pendingCompressionThreshold >= 0) {
+        // LoginAcknowledged was the last uncompressed packet in both directions. We are still
+        // inside the frame decoder's read loop, so the next frame already goes through the
+        // decompressor.
+        mcConnection.setCompressionThreshold(pendingCompressionThreshold);
+      }
       mcConnection.setActiveSessionHandler(StateRegistry.CONFIG, new ClientConfigSessionHandler(server, connectedPlayer));
 
       ConnectedPlayer player = connectedPlayer;
@@ -289,7 +300,6 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
             return null;
           });
     }
-
     return true;
   }
 
@@ -306,8 +316,7 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
           if (event.getResult().isAllowed()) {
             // The received cookie must have been requested by a proxy plugin in login phase,
             // because if a backend server requests a cookie in login phase, the client is already
-            // in config phase.
-            // Therefore, the only way we receive a CookieResponsePacket from a
+            // in config phase. Therefore, the only way, we receive a CookieResponsePacket from a
             // client in login phase is when a proxy plugin requested a cookie in login phase.
             throw new IllegalStateException(
                 "A cookie was requested by a proxy plugin in login phase but the response wasn't handled");
@@ -332,38 +341,60 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
       if (reason.isPresent()) {
         player.disconnect0(reason.get(), true);
       } else {
-        if (!this.server.getClusterPlayerService().onPlayerConnect(player)) {
-          return;
-        }
+        // The cluster may query Redis, so don't wait for it on the event loop.
+        this.server.getClusterPlayerService().onPlayerConnectAsync(player).thenAcceptAsync(allowed -> {
+          if (!allowed) {
+            return;
+          }
 
-        player.fullyConnected();
+          if (mcConnection.isClosed()) {
+            // Teardown skipped the cluster since the player wasn't registered yet.
+            this.server.getClusterPlayerService().onPlayerLoginAborted(player);
+            return;
+          }
 
-        ServerLoginSuccessPacket success = new ServerLoginSuccessPacket();
-        success.setUsername(player.getUsername());
-        success.setProperties(player.getGameProfileProperties());
-        success.setUuid(player.getUniqueId());
-        if (inbound.getProtocolVersion().noLessThan(ProtocolVersion.MINECRAFT_26_2)) {
-          success.setSessionId(server.getSessionId());
-        }
-        mcConnection.write(success);
-
-        loginState = State.SUCCESS_SENT;
-        if (inbound.getProtocolVersion().lessThan(ProtocolVersion.MINECRAFT_1_20_2)) {
-          loginState = State.ACKNOWLEDGED;
-          mcConnection.setActiveSessionHandler(StateRegistry.PLAY, new InitialConnectSessionHandler(player, server));
-          server.getEventManager().fire(new PostLoginEvent(player))
-              .whenComplete((ignored, throwable) -> server.getPlayerRegistry().finalizeLogin(player))
-              .thenCompose((ignored) -> connectToInitialServer(player))
-              .exceptionally((ex) -> {
-                LOGGER.error("Exception while connecting {} to initial server", player, ex);
-                return null;
-              });
-        }
+          this.sendLoginSuccess(player);
+        }, mcConnection.eventLoop()).exceptionally((ex) -> {
+          LOGGER.error("Exception while completing the login of {}", player, ex);
+          // Otherwise the client waits on the login screen until the login timeout.
+          player.disconnect(Component.translatable("velocity.error.player-connection-error",
+              NamedTextColor.RED));
+          return null;
+        });
       }
     }, mcConnection.eventLoop()).exceptionally((ex) -> {
       LOGGER.error("Exception while completing login initialisation phase for {}", player, ex);
       return null;
     });
+  }
+
+  private void sendLoginSuccess(ConnectedPlayer player) {
+    player.fullyConnected();
+
+    ServerLoginSuccessPacket success = new ServerLoginSuccessPacket();
+    success.setUsername(player.getUsername());
+    success.setProperties(player.getGameProfileProperties());
+    success.setUuid(player.getUniqueId());
+    if (inbound.getProtocolVersion().noLessThan(ProtocolVersion.MINECRAFT_26_2)) {
+      success.setSessionId(server.getSessionId());
+    }
+    if (pendingCompressionThreshold >= 0) {
+      success.setOptions(ConnectionOptions.COMPRESSION);
+    }
+    mcConnection.write(success);
+
+    loginState = State.SUCCESS_SENT;
+    if (inbound.getProtocolVersion().lessThan(ProtocolVersion.MINECRAFT_1_20_2)) {
+      loginState = State.ACKNOWLEDGED;
+      mcConnection.setActiveSessionHandler(StateRegistry.PLAY, new InitialConnectSessionHandler(player, server));
+      server.getEventManager().fire(new PostLoginEvent(player))
+          .whenComplete((ignored, throwable) -> server.getPlayerRegistry().finalizeLogin(player))
+          .thenCompose((ignored) -> connectToInitialServer(player))
+          .exceptionally((ex) -> {
+            LOGGER.error("Exception while connecting {} to initial server", player, ex);
+            return null;
+          });
+    }
   }
 
   private CompletableFuture<Void> connectToInitialServer(ConnectedPlayer player) {
@@ -398,13 +429,10 @@ public class AuthSessionHandler implements MinecraftSessionHandler {
     if (connectedPlayer != null) {
       connectedPlayer.teardown();
     }
-
     this.inbound.cleanup();
   }
 
   enum State {
-    START,
-    SUCCESS_SENT,
-    ACKNOWLEDGED
+    START, SUCCESS_SENT, ACKNOWLEDGED
   }
 }

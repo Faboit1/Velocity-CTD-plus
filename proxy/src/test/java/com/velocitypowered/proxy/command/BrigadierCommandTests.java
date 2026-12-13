@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2026 Velocity Contributors
+ * Copyright (C) 2021-2023 Velocity Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -31,6 +31,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.proxy.testutil.FakePluginManager;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -45,9 +47,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecutesAlias() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> {
           assertEquals(source, context.getSource());
@@ -65,9 +67,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecuteIgnoresAliasCase() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> {
           assertEquals("hello", context.getInput());
@@ -83,9 +85,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecuteInputIsTrimmed() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> {
           assertEquals("hello", context.getInput());
@@ -104,7 +106,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecuteAfterUnregisterForwards() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> fail())
         .build();
@@ -116,9 +118,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testForwardsAndDoesNotExecuteImpermissibleAlias() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> fail())
         .requires(actualSource -> {
@@ -135,9 +137,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testForwardsAndDoesNotExecuteContextImpermissibleAlias() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> fail())
         .requiresWithContext((context, reader) -> {
@@ -156,9 +158,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecutesNonAliasLevelNode() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("buy")
         .executes(context -> fail())
         .then(RequiredArgumentBuilder
@@ -179,9 +181,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testHandlesAndDoesNotExecuteWithImpermissibleNonAliasLevelNode() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> fail())
         .then(LiteralArgumentBuilder
@@ -200,8 +202,8 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecuteAsyncCompletesExceptionallyOnCallbackException() {
-    var expected = new RuntimeException();
-    var node = LiteralArgumentBuilder
+    final var expected = new RuntimeException();
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .executes(context -> {
           throw expected;
@@ -209,7 +211,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
         .build();
     manager.register(new BrigadierCommand(node));
 
-    Exception wrapper = assertThrows(CompletionException.class, () ->
+    final Exception wrapper = assertThrows(CompletionException.class, () ->
         manager.executeAsync(source, "hello").join());
 
     assertSame(expected, wrapper.getCause().getCause());
@@ -217,8 +219,8 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testExecuteAsyncCompletesExceptionallyOnRequirementException() {
-    var expected = new RuntimeException();
-    var node = LiteralArgumentBuilder
+    final var expected = new RuntimeException();
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .requires(source1 -> {
           throw expected;
@@ -227,7 +229,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
         .build();
     manager.register(new BrigadierCommand(node));
 
-    Exception wrapper = assertThrows(CompletionException.class, () ->
+    final Exception wrapper = assertThrows(CompletionException.class, () ->
         manager.executeAsync(source, "hello").join());
 
     assertSame(expected, wrapper.getCause());
@@ -237,7 +239,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testDoesNotSuggestAliasAfterUnregister() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .build();
     manager.register(new BrigadierCommand(node));
@@ -248,7 +250,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testArgumentSuggestions() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("hello")
         .then(RequiredArgumentBuilder
             .<CommandSource, String>argument("argument", word())
@@ -266,11 +268,11 @@ public class BrigadierCommandTests extends CommandTestSuite {
   }
 
   // The following 2 tests ensure we strictly follow Brigadier's behavior, even
-  // if it makes little sense.
+  // if it doesn't make much sense.
 
   @Test
   void testSuggestsEvenIfImpermissible() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("parent")
         .then(LiteralArgumentBuilder
             .<CommandSource>literal("child")
@@ -284,9 +286,9 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testDoesNotSuggestIfImpermissibleDuringParse() {
-    var callCount = new AtomicInteger();
+    final var callCount = new AtomicInteger();
 
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("parent")
         .then(LiteralArgumentBuilder
             .<CommandSource>literal("child")
@@ -308,7 +310,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testDoesNotSuggestIfCustomSuggestionProviderFutureCompletesExceptionally() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("parent")
         .then(RequiredArgumentBuilder
             .<CommandSource, String>argument("child", word())
@@ -322,7 +324,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testDoesNotSuggestIfCustomSuggestionProviderThrows() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("parent")
         .then(RequiredArgumentBuilder
             .<CommandSource, String>argument("child", word())
@@ -337,7 +339,7 @@ public class BrigadierCommandTests extends CommandTestSuite {
 
   @Test
   void testSuggestCompletesExceptionallyIfRequirementPredicateThrows() {
-    var node = LiteralArgumentBuilder
+    final var node = LiteralArgumentBuilder
         .<CommandSource>literal("parent")
         .requires(source1 -> {
           throw new RuntimeException();
@@ -360,5 +362,32 @@ public class BrigadierCommandTests extends CommandTestSuite {
     assertDoesNotThrow(
             () -> BrigadierCommand.requiredArgumentBuilder(
                     "someRequiredArgument", StringArgumentType.word()));
+  }
+
+  @Test
+  void testForkRedirectWrappingWithCommandMeta() {
+    final var executions = new AtomicInteger();
+
+    final var target = LiteralArgumentBuilder
+        .<CommandSource>literal("target")
+        .then(LiteralArgumentBuilder
+            .<CommandSource>literal("run")
+            .executes(context -> {
+              executions.incrementAndGet();
+              return 1;
+            }))
+        .build();
+
+    final var origin = LiteralArgumentBuilder
+        .<CommandSource>literal("origin")
+        .fork(target, context -> List.of(context.getSource(), context.getSource()))
+        .build();
+
+    manager.register(manager.metaBuilder("origin")
+        .plugin(FakePluginManager.PLUGIN_A)
+        .build(), new BrigadierCommand(origin));
+
+    assertHandled("origin run");
+    assertEquals(2, executions.get());
   }
 }
