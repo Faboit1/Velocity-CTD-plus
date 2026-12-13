@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2026 Velocity Contributors
+ * Copyright (C) 2018-2023 Velocity Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,6 +17,7 @@
 
 package com.velocitypowered.proxy.tablist;
 
+import com.velocityctd.proxy.tablist.SharedTabData;
 import com.velocitypowered.api.proxy.crypto.IdentifiedKey;
 import com.velocitypowered.api.proxy.player.ChatSession;
 import com.velocitypowered.api.proxy.player.TabList;
@@ -34,23 +35,20 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class KeyedVelocityTabListEntry implements TabListEntry {
 
   private final KeyedVelocityTabList tabList;
-
   private final GameProfile profile;
 
   private Component displayName;
 
   private int latency;
-
   private int gameMode;
-
   private @Nullable IdentifiedKey playerKey;
 
   KeyedVelocityTabListEntry(KeyedVelocityTabList tabList, GameProfile profile,
                             @Nullable Component displayName, int latency,
                             int gameMode, @Nullable IdentifiedKey playerKey) {
     this.tabList = tabList;
-    this.profile = profile;
-    this.displayName = displayName;
+    this.profile = SharedTabData.profile(profile);
+    this.displayName = SharedTabData.displayName(displayName);
     this.latency = latency;
     this.gameMode = gameMode;
     this.playerKey = playerKey;
@@ -73,13 +71,13 @@ public class KeyedVelocityTabListEntry implements TabListEntry {
 
   @Override
   public TabListEntry setDisplayName(@Nullable Component displayName) {
-    this.displayName = displayName;
+    this.displayName = SharedTabData.displayName(displayName);
     tabList.updateEntry(LegacyPlayerListItemPacket.UPDATE_DISPLAY_NAME, this);
     return this;
   }
 
   void setDisplayNameInternal(@Nullable Component displayName) {
-    this.displayName = displayName;
+    this.displayName = SharedTabData.displayName(displayName);
   }
 
   @Override

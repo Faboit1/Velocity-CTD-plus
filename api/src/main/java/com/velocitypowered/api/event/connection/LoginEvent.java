@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2026 Velocity Contributors
+ * Copyright (C) 2018-2021 Velocity Contributors
  *
  * The Velocity API is licensed under the terms of the MIT License. For more details,
  * reference the LICENSE file in the api top-level directory.
@@ -22,19 +22,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 @AwaitingEvent
 public final class LoginEvent implements ResultedEvent<ResultedEvent.ComponentResult> {
 
-  /**
-   * The player who has successfully authenticated.
-   */
   private final Player player;
-
-  /**
-   * The server ID hash sent to Mojang for authentication, or {@code null} if offline-mode.
-   */
   private final String serverIdHash;
-
-  /**
-   * The result of the login event, determining whether the player is allowed to proceed.
-   */
   private ComponentResult result;
 
   /**
@@ -71,10 +60,14 @@ public final class LoginEvent implements ResultedEvent<ResultedEvent.ComponentRe
   }
 
   /**
-   * Returns the server ID hash that was sent to Mojang to authenticate the player.
-   * If the connection was in offline-mode, this returns {@code null}.
+   * Returns the server ID that was sent to Mojang's session server ({@code hasJoined})
+   * to authenticate the player, or {@code null} if the connection is in offline-mode.
    *
-   * @return the server ID hash that was sent to Mojang to authenticate the player
+   * <p>Treat this as an opaque string and pass it to {@code hasJoined} unchanged. Its format
+   * depends on the client version: a signed SHA-1 hex digest before 26.4, and a base32hex
+   * HMAC digest from 26.4 on.
+   *
+   * @return the server ID sent to Mojang, or {@code null} in offline-mode
    */
   public @Nullable String getServerIdHash() {
     return serverIdHash;

@@ -75,7 +75,7 @@ public final class VelocityRedis {
   /**
    * Whether the Redis module has been shutdown.
    */
-  private boolean shutdown = false;
+  private volatile boolean shutdown = false;
 
   /**
    * Constructs a new {@link VelocityRedis} instance.
@@ -158,7 +158,7 @@ public final class VelocityRedis {
   /**
    * Gets the {@link RedisProvider} instance for Redis communication.
    *
-   * @return the redis provider
+   * @return the Redis provider
    */
   public RedisProvider getProvider() {
     return provider;

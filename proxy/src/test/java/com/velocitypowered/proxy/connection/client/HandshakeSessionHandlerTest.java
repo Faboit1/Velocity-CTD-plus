@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2026 Velocity Contributors
+ * Copyright (C) 2018-2021 Velocity Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -47,6 +47,13 @@ class HandshakeSessionHandlerTest {
   void cleanVhostHandlesOctetsAndForge() {
     assertEquals("localhost", cleanVhost("localhost." + HANDSHAKE_HOSTNAME_TOKEN));
     assertEquals("mc.example.com", cleanVhost("mc.example.com." + HANDSHAKE_HOSTNAME_TOKEN));
+  }
+
+  @Test
+  void cleanVhostHandlesQueryProperties() {
+    assertEquals("mc.example.com", cleanVhost("mc.example.com?_o=play.example.com%3A25565"));
+    assertEquals("mc.example.com", cleanVhost("mc.example.com.?_o=play.example.com%3A25565&_id=a"));
+    assertEquals("mc.example.com", cleanVhost("mc.example.com?k=v" + HANDSHAKE_HOSTNAME_TOKEN));
   }
 
   @Test

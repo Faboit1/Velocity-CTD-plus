@@ -24,6 +24,7 @@ import com.velocityctd.proxy.redis.provider.LettuceProvider;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.velocitypowered.proxy.plugin.virtual.VelocityVirtualPlugin;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -87,6 +88,11 @@ public final class ProxyDepotService extends AbstractDepotService<String, ProxyE
   private volatile boolean heartbeatPublished = false;
 
   /**
+   * The proxy IDs that were alive at the last reap.
+   */
+  private volatile List<String> knownProxyIds = List.of();
+
+  /**
    * Whether the duplicate-{@code proxy-id} error has been logged once.
    */
   private final AtomicBoolean duplicateWarned = new AtomicBoolean(false);
@@ -102,6 +108,7 @@ public final class ProxyDepotService extends AbstractDepotService<String, ProxyE
     this.redis = redis;
 
     this.depot.upsert(new ProxyEntry(redis.getServer()));
+    this.knownProxyIds = this.getAllProxyIds();
 
     this.heartbeatKeyPrefix = HEARTBEAT_KEY_TEMPLATE.formatted(
             redis.getProvider().getNamespace(),
@@ -148,8 +155,28 @@ public final class ProxyDepotService extends AbstractDepotService<String, ProxyE
   }
 
   /**
-   * Publishes this proxy's heartbeat key to Redis with a TTL of {@link #HEARTBEAT_TTL}, and
-   * warns if another live proxy shares this {@code proxy-id}.
+   * Gets every proxy ID as of the last reap, without a remote lookup.
+   *
+   * @return the proxy IDs, sorted
+   */
+  public @NotNull List<String> getProxyIdsAsOfLastSync() {
+    return this.knownProxyIds;
+  }
+
+  /**
+   * Whether a proxy is running: its heartbeat key has been renewed within {@link #HEARTBEAT_TTL}.
+   *
+   * @param proxyId the proxy's ID
+   * @return {@code true} if the proxy's heartbeat is live
+   */
+  public boolean isAlive(@NotNull String proxyId) {
+    return this.redis.getProvider().existsKey(this.heartbeatKeyPrefix + proxyId);
+  }
+
+  /**
+   * Publishes this proxy's heartbeat key to Redis with a TTL of {@link #HEARTBEAT_TTL}, restores
+   * this proxy's entry if it was reaped, and warns if another live proxy shares this
+   * {@code proxy-id}.
    * Called every {@link #HEARTBEAT_INTERVAL} by the scheduler.
    */
   private void publishHeartbeat() {
@@ -176,6 +203,13 @@ public final class ProxyDepotService extends AbstractDepotService<String, ProxyE
             HEARTBEAT_TTL.toSeconds()
     );
 
+    // Another proxy reaps this one's entry when a heartbeat is missed for longer than the TTL (a
+    // long pause, a Redis blip or restart) while it is still running; put it back once the
+    // heartbeat is live again, as player entries are by the player sync.
+    if (!this.depot.contains(this.redis.getProxyId())) {
+      this.depot.upsert(new ProxyEntry(this.redis.getServer()));
+    }
+
     this.heartbeatPublished = true;
   }
 
@@ -189,17 +223,23 @@ public final class ProxyDepotService extends AbstractDepotService<String, ProxyE
       return;
     }
 
-    for (String proxyId : this.getAllProxyIds()) {
+    final List<String> proxyIds = this.getAllProxyIds();
+    final List<String> aliveProxyIds = new ArrayList<>(proxyIds.size());
+    for (String proxyId : proxyIds) {
       if (proxyId.equalsIgnoreCase(this.redis.getProxyId())) {
+        aliveProxyIds.add(proxyId);
         continue; // Never reap ourselves.
       }
 
-      if (this.redis.getProvider().existsKey(this.heartbeatKeyPrefix + proxyId)) {
-        continue; // Proxy is alive.
+      if (this.isAlive(proxyId)) {
+        aliveProxyIds.add(proxyId);
+        continue;
       }
 
       reapProxy(proxyId);
     }
+
+    this.knownProxyIds = List.copyOf(aliveProxyIds);
   }
 
   /**
